@@ -19,3 +19,5 @@ Version 0.5.0 is release preparation, not a publication receipt. Before the upst
 - Release through the upstream maintainer and existing `mononen` publisher as plugin `flux`, with minimum IDE version 0.36.0. A fork or pull request is not a compatible marketplace release.
 
 The existing publish workflow retains its configured marketplace API and publisher identity. Its minimum IDE version is 0.36.0.
+
+Every release, prereleases included, needs release notes in `docs/releases/<version>.md`, committed before tagging. The publish workflow fails before the build if the file is missing or has only headings or comments, including on a dry run. Feature-channel builds do not need it.
