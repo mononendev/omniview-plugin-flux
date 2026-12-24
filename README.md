@@ -6,10 +6,14 @@ Flux reads clusters from kubeconfig files itself, as the Kubernetes plugin does.
 
 ## What it does
 
-- **Overview.** The page a connection opens: the Flux controllers (version and readiness), the counts of Flux resources by state, and a table of every deploy and source object, worst state first, with its revision and age. When a Flux API group does not answer, a notice names the kinds that could not be read and says the counts are partial.
+- **Overview.** The page a connection opens: the Flux controllers (version and readiness), the counts of Flux resources by state, and a table of every deploy and source object, worst state first, with its revision and age; a row's menu offers Reconcile, Reconcile with source, Suspend and Resume as the kind allows. A kind that cannot be read (say, RBAC forbids Buckets) is named in a notice and the rest is drawn; the page fails as a whole only when the connection does or every kind does. When a Flux API group does not answer, a notice names the kinds that could not be read and says the counts are partial.
 - **Lists and pages.** The sidebar groups the 13 Flux kinds as Deploy (Kustomization, HelmRelease), Sources (GitRepository, OCIRepository, HelmRepository, HelmChart, Bucket), Notifications (Alert, Provider, Receiver) and Image automation (ImageRepository, ImagePolicy, ImageUpdateAutomation). Only the kinds the cluster serves are listed. A page of one object shows its status, interval, what is particular to its kind, its conditions and labels, and the object as JSON. A reference to another Flux object opens that object's page.
 - **Actions.** *Reconcile*, *Reconcile with source* (Kustomization, HelmRelease, HelmChart), *Suspend* and *Resume* are actions of the Flux types. Omniview offers them on rows and on the header of an object's page, and AI agents can run them. *Flux status* is a connection action for agents.
 - **From the Kubernetes cluster view.** When a cluster serves Flux's Kustomization type, the Kubernetes status bar shows **Flux**; pressing it opens Flux's Overview for the same cluster. The Kubernetes cluster overview says "Flux: Installed".
+
+## Live updates
+
+Each list is one LIST and then a WATCH from its resourceVersion (client-go's RetryWatcher). If the watch cannot be resumed the kind is listed again and the difference is sent. A page of one object watches only that object, by name. Records carry the object's uid as incarnation and its resourceVersion as source revision. Reads narrow by the `namespace` and `id` query dimensions.
 
 ## Connections
 

@@ -8,25 +8,35 @@ import {
   SectionCard,
   Stack,
   StatStrip,
+  useMenu,
   ViewFrame,
   type DataTableColumn,
   type ListRow,
   type StatItem,
 } from '@omniviewdev/kit';
 import type { CustomPageContextV1, CustomPageV1 } from '@omniviewdev/runtime/ui/pages/v1';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { ControllerRow, Counts, FluxRow } from '../data/rows';
 import { useOverview } from '../data/useOverview';
 import { STATE_ORDER } from '../flux';
 import { OVERVIEW_PAGE } from '../kinds';
 import { PLUGIN_NAME, TILE } from '../plugin';
+import { menuItemsOf, type ActionAnswer } from './actions';
 import { ageCell, cellColumn, detailTarget, revisionCell, stateCell, textCell } from './shared';
 
 const TITLE = 'Overview';
 
-/** The words under the counts: what is partial, what is empty, what is well. */
-export const PARTIAL_WORDS = (unread: readonly string[]): string => `Some Flux resources could not be loaded: ${unread.join(', ')}. Counts are partial.`;
+/**
+ * The words of the notice over partial counts: each kind that failed to read with its cause, and each kind whose API group the cluster did not answer for. Nothing when every kind was read.
+ */
+export function partialWords(failures: ReadonlyArray<{ readonly kind: string; readonly message: string }>, unread: readonly string[]): string | undefined {
+  const named = new Set(failures.map((failure) => failure.kind));
+  const parts = [...failures.map((failure) => `${failure.kind}: ${failure.message}`), ...unread.filter((kind) => !named.has(kind)).map((kind) => `${kind}: the cluster did not answer`)];
+  return parts.length === 0 ? undefined : `Some Flux resources could not be loaded: ${parts.join('; ')}. Counts are partial.`;
+}
+
+export const NO_CONTROLLERS_WORDS = 'No Flux controllers were found in the flux-system namespace.';
 
 export function emptyWords(total: number, partial: boolean): string {
   if (total === 0) return partial ? 'No readable Flux resources found.' : 'No Flux resources found.';
@@ -75,9 +85,15 @@ function controllerRows(controllers: readonly ControllerRow[]): readonly ListRow
 function Overview({ context }: { readonly context: CustomPageContextV1 }) {
   const { plugin, route } = context;
   const overview = useOverview(plugin, route.connection);
-  const { connection, rows, counts, groups, controllers, unread } = overview;
+  const { connection, rows, counts, groups, controllers, unread, failures } = overview;
   const attention = useMemo(() => rows.filter((row) => row.state !== 'ready'), [rows]);
-  const partial = unread.length > 0;
+  const partialText = partialWords(failures, unread);
+  const partial = partialText !== undefined;
+  const [answer, setAnswer] = useState<ActionAnswer | undefined>(undefined);
+  const menu = useMenu((key) => {
+    const row = rows.find((candidate) => candidate.key === key);
+    return row === undefined ? null : menuItemsOf(plugin, row, setAnswer);
+  }, rows);
   const fluxVersion = controllers.map((controller) => controller.fluxVersion).find((version) => version !== '');
 
   let body;
@@ -97,7 +113,12 @@ function Overview({ context }: { readonly context: CustomPageContextV1 }) {
   } else {
     body = (
       <Stack gap={12}>
-        {partial ? <Notice tone="warning">{PARTIAL_WORDS(unread)}</Notice> : null}
+        {partialText === undefined ? null : <Notice tone="warning">{partialText}</Notice>}
+        {answer === undefined ? null : (
+          <Notice tone={answer.tone === 'success' ? 'success' : 'error'} live="status" dismiss={{ label: 'Dismiss', onDismiss: () => setAnswer(undefined) }}>
+            {answer.text}
+          </Notice>
+        )}
         <StatStrip label="Flux resources" items={statItems(counts)} />
         <StatStrip
           label="By kind"
@@ -110,7 +131,7 @@ function Overview({ context }: { readonly context: CustomPageContextV1 }) {
         />
         {overview.controllersKnown ? (
           controllers.length === 0 ? (
-            <Notice tone="warning">Flux resource types exist on this cluster, but no Flux controllers were found. Nothing will be reconciled.</Notice>
+            <Notice tone="warning">{NO_CONTROLLERS_WORDS}</Notice>
           ) : (
             <SectionCard title="Controllers" count={controllers.length} meta={fluxVersion === undefined ? undefined : `Flux ${fluxVersion}`}>
               <ListRows label="Flux controllers" rows={controllerRows(controllers)} />
@@ -121,7 +142,7 @@ function Overview({ context }: { readonly context: CustomPageContextV1 }) {
           {rows.length === 0 || attention.length === 0 ? (
             <Notice tone={rows.length === 0 ? 'info' : 'success'}>{emptyWords(rows.length, partial)}</Notice>
           ) : null}
-          {rows.length === 0 ? null : <DataTable label="Flux resources" rows={rows} getRowKey={(row) => row.key} columns={tableColumns} maxHeight={420} />}
+          {rows.length === 0 ? null : <DataTable label="Flux resources" rows={rows} getRowKey={(row) => row.key} columns={tableColumns} maxHeight={420} rowMenu={menu} />}
         </SectionCard>
       </Stack>
     );

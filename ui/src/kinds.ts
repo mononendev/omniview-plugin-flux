@@ -23,9 +23,13 @@ export type FluxKind = {
   /** The ids of this kind's pages in `contributionV1.pages`. */
   readonly listPage: string;
   readonly detailPage: string;
+  /** What the backend offers on the kind (`kindDef` in `pkg/flux/kinds.go`): its controller acts on a reconcile request; it can be reconciled with the source it reads; it honours `spec.suspend`. */
+  readonly reconcilable: boolean;
+  readonly withSource: boolean;
+  readonly suspendable: boolean;
 };
 
-const kind = (name: string, plural: string, group: KindGroupId, icon: IconName): FluxKind => ({
+const kind = (name: string, plural: string, group: KindGroupId, icon: IconName, can: Partial<Pick<FluxKind, 'withSource'>> & { reconcilable?: false; suspendable?: false } = {}): FluxKind => ({
   kind: name,
   plural,
   group,
@@ -33,22 +37,25 @@ const kind = (name: string, plural: string, group: KindGroupId, icon: IconName):
   type: `flux::v1::${name}`,
   listPage: `list-${name.toLowerCase()}`,
   detailPage: `detail-${name.toLowerCase()}`,
+  reconcilable: can.reconcilable ?? true,
+  withSource: can.withSource ?? false,
+  suspendable: can.suspendable ?? true,
 });
 
 /** The 13 Flux custom resource kinds, in the order the sidebar lists them. */
 export const FLUX_KINDS: readonly FluxKind[] = [
-  kind('Kustomization', 'Kustomizations', 'deploy', 'layers'),
-  kind('HelmRelease', 'HelmReleases', 'deploy', 'package'),
+  kind('Kustomization', 'Kustomizations', 'deploy', 'layers', { withSource: true }),
+  kind('HelmRelease', 'HelmReleases', 'deploy', 'package', { withSource: true }),
   kind('GitRepository', 'GitRepositories', 'sources', 'git-branch'),
   kind('OCIRepository', 'OCIRepositories', 'sources', 'container'),
   kind('HelmRepository', 'HelmRepositories', 'sources', 'archive'),
-  kind('HelmChart', 'HelmCharts', 'sources', 'box'),
+  kind('HelmChart', 'HelmCharts', 'sources', 'box', { withSource: true }),
   kind('Bucket', 'Buckets', 'sources', 'hard-drive'),
-  kind('Alert', 'Alerts', 'notifications', 'bell'),
-  kind('Provider', 'Providers', 'notifications', 'plug'),
+  kind('Alert', 'Alerts', 'notifications', 'bell', { reconcilable: false, suspendable: false }),
+  kind('Provider', 'Providers', 'notifications', 'plug', { reconcilable: false, suspendable: false }),
   kind('Receiver', 'Receivers', 'notifications', 'inbox'),
   kind('ImageRepository', 'ImageRepositories', 'image', 'boxes'),
-  kind('ImagePolicy', 'ImagePolicies', 'image', 'list-checks'),
+  kind('ImagePolicy', 'ImagePolicies', 'image', 'list-checks', { suspendable: false }),
   kind('ImageUpdateAutomation', 'ImageUpdateAutomations', 'image', 'refresh'),
 ];
 

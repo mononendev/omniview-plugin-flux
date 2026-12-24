@@ -83,7 +83,7 @@ func TestControllersAreTheFluxDeployments(t *testing.T) {
 	flux.SetLabels(map[string]string{"app.kubernetes.io/part-of": "flux", "app.kubernetes.io/version": "v2.4.0"})
 	other := object("apps/v1", "Deployment", controllerNamespace, "web", map[string]any{"replicas": int64(1)}, nil)
 	c, _ := fakeClient(t, flux, other)
-	entries, err := fetch(context.Background(), c, kindController)
+	entries, _, err := fetch(context.Background(), c, kindController, scopeFilter{}, "")
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("entries=%d err=%v", len(entries), err)
 	}

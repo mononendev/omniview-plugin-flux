@@ -1,5 +1,5 @@
 import { useConnectionMetadata, useConnectionReadiness, useResourceTypes } from '@omniviewdev/runtime/ui/v2';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { CONTROLLER_TYPE, FLUX_KINDS } from '../kinds';
 
@@ -30,11 +30,8 @@ export function useFluxConnection(plugin: string, connection: string | undefined
   const named = connection !== undefined && connection !== '';
   const readiness = useConnectionReadiness({ pluginID: plugin, connectionID: connection ?? '', enabled: named });
   const { phase, connect } = readiness;
-  useEffect(() => {
-    if (named && phase === 'disconnected') {
-      void connect();
-    }
-  }, [named, phase, connect]);
+  // A page that finds its connection stopped asks for it once. A person who then disconnects it is not connected again: the page says so, with a Retry that connects.
+  const asked = useStartedOnce(named && phase === 'disconnected', connection, connect);
   const route = useMemo(() => ({ connection: connection ?? '' }), [connection]);
   const connected = named && phase === 'connected';
   const { resourceTypes } = useResourceTypes({ pluginID: plugin, route, enabled: connected });
@@ -45,12 +42,15 @@ export function useFluxConnection(plugin: string, connection: string | undefined
   const catalogFailed = resourceTypes.error !== null && resourceTypes.error !== undefined;
   const again = useMemo(
     () => () => {
-      void (connected && catalogFailed ? refetch() : retry());
+      void (connected && catalogFailed ? refetch() : phase === 'disconnected' ? connect() : retry());
     },
-    [connected, catalogFailed, refetch, retry],
+    [connected, catalogFailed, phase, refetch, retry, connect],
   );
 
   const name = readiness.connection?.name;
+  if (named && phase === 'disconnected' && asked) {
+    return { plugin, connection, name, status: 'failed', message: 'The connection is not connected.', retry: again, types: undefined };
+  }
   if (!named || phase === 'checking' || phase === 'disconnected' || phase === 'connecting') {
     return { plugin, connection, name, status: 'loading', message: undefined, retry: again, types: undefined };
   }
@@ -64,6 +64,23 @@ export function useFluxConnection(plugin: string, connection: string | undefined
     return { plugin, connection, name, status: 'loading', message: undefined, retry: again, types: undefined };
   }
   return { plugin, connection, name, status: 'ready', message: undefined, retry: again, types };
+}
+
+/**
+ * Starts the connection once for this page and connection while `when` holds, and says whether the host has answered: a connection that is stopped again after that is left stopped.
+ */
+export function useStartedOnce(when: boolean, connection: string | undefined, start: () => Promise<void>): boolean {
+  const asking = useRef<string | undefined>(undefined);
+  const [answeredFor, setAnsweredFor] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (when && asking.current !== connection) {
+      asking.current = connection;
+      void start()
+        .catch(() => {})
+        .finally(() => setAnsweredFor(connection));
+    }
+  }, [when, connection, start]);
+  return connection !== undefined && answeredFor === connection;
 }
 
 /** Whether the cluster has Flux: it serves at least one of its custom resources. */

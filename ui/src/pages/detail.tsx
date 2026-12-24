@@ -17,11 +17,7 @@ export function jsonOf(object: FluxObject): string {
   return JSON.stringify(plain, null, 2);
 }
 
-function headerState(row: FluxRow): PageHeaderState {
-  const label = STATE_LABEL[row.state];
-  const role = STATE_ROLE[row.state];
-  return role === 'progress' ? { label, role } : { label, role };
-}
+const headerState = (row: FluxRow): PageHeaderState => ({ label: STATE_LABEL[row.state], role: STATE_ROLE[row.state] });
 
 /** The view of one object: its header, and the Overview and JSON tabs. A function of the row alone. */
 export function viewOf(kind: FluxKind, row: FluxRow): DetailView {

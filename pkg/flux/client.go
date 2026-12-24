@@ -5,15 +5,17 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
+	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
-	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 
 	"github.com/mononendev/omniview-plugin-flux/pkg/connid"
 	sdktypes "github.com/omniviewdev/plugin-sdk/pkg/types"
@@ -32,6 +34,9 @@ type fluxClient struct {
 	unread []string
 }
 
+// discoveryTimeout bounds each discovery call, so a server that does not answer cannot hold a connection start.
+const discoveryTimeout = 15 * time.Second
+
 var deploymentsGVR = schema.GroupVersionResource{Group: "apps", Version: "v1", Resource: "deployments"}
 
 // createClient builds the client of one connection from the context its data names.
@@ -49,10 +54,7 @@ func createClient(connection sdktypes.Connection) (*fluxClient, error) {
 		return nil, err
 	}
 	rules := &clientcmd.ClientConfigLoadingRules{ExplicitPath: path}
-	restConfig, err := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(rules, &clientcmd.ConfigOverrides{
-		CurrentContext: contextName,
-		Context:        clientcmdapi.Context{},
-	}).ClientConfig()
+	restConfig, err := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(rules, &clientcmd.ConfigOverrides{CurrentContext: contextName}).ClientConfig()
 	if err != nil {
 		return nil, fmt.Errorf("read kubeconfig context: %w", err)
 	}
@@ -60,7 +62,10 @@ func createClient(connection sdktypes.Connection) (*fluxClient, error) {
 	if err != nil {
 		return nil, err
 	}
-	disc, err := discovery.NewDiscoveryClientForConfig(restConfig)
+	// The timeout belongs to the discovery client alone: on the dynamic client it would end every watch.
+	discoveryConfig := rest.CopyConfig(restConfig)
+	discoveryConfig.Timeout = discoveryTimeout
+	disc, err := discovery.NewDiscoveryClientForConfig(discoveryConfig)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +75,8 @@ func createClient(connection sdktypes.Connection) (*fluxClient, error) {
 // discover reads which Flux kinds the cluster serves, one discovery call per API group. A group that is absent is
 // not installed. A group that fails to answer leaves its kinds unread.
 func (c *fluxClient) discover(ctx context.Context) error {
-	groups, err := c.discovery.ServerGroups()
+	disc := discovery.ToDiscoveryInterfaceWithContext(c.discovery)
+	groups, err := disc.ServerGroupsWithContext(ctx)
 	if err != nil {
 		return fmt.Errorf("discover API groups: %w", err)
 	}
@@ -88,7 +94,7 @@ func (c *fluxClient) discover(ctx context.Context) error {
 		if !present {
 			continue
 		}
-		list, err := c.discovery.ServerResourcesForGroupVersion(groupVersion)
+		list, err := disc.ServerResourcesForGroupVersionWithContext(ctx, groupVersion)
 		if err != nil {
 			for _, k := range fluxKinds {
 				if k.Group == group {
@@ -103,7 +109,7 @@ func (c *fluxClient) discover(ctx context.Context) error {
 				continue
 			}
 			k, ok := kindByName(resourceInfo.Kind)
-			if !ok || k.Group != group || containsSlash(resourceInfo.Name) {
+			if !ok || k.Group != group || strings.Contains(resourceInfo.Name, "/") {
 				continue
 			}
 			served[k.Kind] = gv.WithResource(resourceInfo.Name)
@@ -114,15 +120,6 @@ func (c *fluxClient) discover(ctx context.Context) error {
 	c.served, c.unread = served, unread
 	c.mu.Unlock()
 	return nil
-}
-
-func containsSlash(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] == '/' {
-			return true
-		}
-	}
-	return false
 }
 
 // gvrOf is the resource that serves the kind, and whether the cluster serves it.
@@ -177,24 +174,29 @@ func (c *fluxClient) get(ctx context.Context, kind kindDef, namespace, name stri
 	return object.Object, nil
 }
 
-// list reads every object of the kind, page by page.
-func (c *fluxClient) list(ctx context.Context, kind string, namespace string) ([]map[string]any, error) {
+// listAll reads every object of the kind in the namespace (all when empty) matching the field selector, page by page,
+// and the resourceVersion the list was taken at, which a watch continues from.
+func (c *fluxClient) listAll(ctx context.Context, kind, namespace, fieldSelector string) ([]map[string]any, string, error) {
 	resourceClient, err := c.resourceFor(kind, namespace)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var out []map[string]any
-	options := metav1.ListOptions{Limit: 500}
+	options := metav1.ListOptions{Limit: 500, FieldSelector: fieldSelector}
+	version := ""
 	for {
 		page, err := resourceClient.List(ctx, options)
 		if err != nil {
-			return nil, err
+			return nil, "", err
+		}
+		if version == "" {
+			version = page.GetResourceVersion()
 		}
 		for i := range page.Items {
 			out = append(out, page.Items[i].Object)
 		}
 		if page.GetContinue() == "" {
-			return out, nil
+			return out, version, nil
 		}
 		options.Continue = page.GetContinue()
 	}

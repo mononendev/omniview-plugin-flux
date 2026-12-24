@@ -213,7 +213,8 @@ func runInstanceAction(ctx context.Context, c *fluxClient, kindName string, req 
 	if err != nil {
 		return resource.Value{}, err
 	}
-	if in.WaitForReady {
+	// Anything that waits is bounded: a wait for ready, and the wait for a source before its object.
+	if in.WaitForReady || req.Action == actionReconcileWithSource {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, time.Duration(in.TimeoutSeconds)*time.Second)
 		defer cancel()

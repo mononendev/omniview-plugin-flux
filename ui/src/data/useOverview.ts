@@ -25,8 +25,10 @@ export type Overview = {
   readonly installed: boolean;
   /** Something is still on its way: the connection, or a read of a kind the cluster serves. */
   readonly loading: boolean;
-  /** The first failure of a read, in the host's words. */
+  /** Why the whole page cannot be drawn: the connection or its catalog failed, or every kind the cluster serves failed to read. Absent when anything could be read. */
   readonly failure: string | undefined;
+  /** The kinds that failed to read while others could be, each with its cause. The page draws what it has and says its counts are partial. */
+  readonly failures: ReadonlyArray<{ readonly kind: string; readonly message: string }>;
   readonly retry: () => void;
   /** Every deploy and source object, worst state first. */
   readonly rows: readonly FluxRow[];
@@ -81,15 +83,18 @@ export function useOverview(plugin: string, connectionID: string | undefined): O
   const controllers = useMemo(() => controllersOf(controllerRead.records), [controllerRead.records]);
 
   const served = reads.filter(([, read]) => read.served);
-  const failed = reads.map(([, read]) => read.state).find((state) => state.kind === 'failed');
+  const failures = served.flatMap(([kind, read]) => (read.state.kind === 'failed' ? [{ kind: kind.kind, message: read.state.message ?? 'The kind could not be read.' }] : []));
+  const everyKindFailed = served.length > 0 && failures.length === served.length;
   const loading = connection.status === 'loading' || served.some(([, read]) => read.state.kind === 'loading');
-  const failure = connection.status === 'failed' ? connection.message : failed?.kind === 'failed' ? failed.message : undefined;
+  const failure = connection.status === 'failed' ? connection.message : everyKindFailed ? failures[0]?.message : undefined;
+  const retries = served.flatMap(([, read]) => (read.state.kind === 'failed' && read.state.retry !== undefined ? [read.state.retry] : []));
   return {
     connection,
     installed: hasFlux(connection.types),
     loading,
     failure,
-    retry: connection.status === 'failed' ? connection.retry : failed?.kind === 'failed' ? (failed.retry ?? connection.retry) : connection.retry,
+    failures: everyKindFailed ? [] : failures,
+    retry: connection.status === 'failed' ? connection.retry : () => (retries.length === 0 ? connection.retry() : retries.forEach((retry) => retry())),
     rows,
     groups,
     counts,

@@ -176,3 +176,17 @@ func TestWaitDeadlineIsATimeout(t *testing.T) {
 		t.Fatalf("err=%v actions=%v", err, fake.Actions())
 	}
 }
+
+func TestAWaitThatNeverEndsIsATimeout(t *testing.T) {
+	// The source is never handled by a controller, so the wait for it ends at the deadline, and says TIMEOUT on the wire.
+	source := object("source.toolkit.fluxcd.io/v1", "GitRepository", "apps", "src", map[string]any{}, nil)
+	parent := object("kustomize.toolkit.fluxcd.io/v1", "Kustomization", "apps", "web", map[string]any{"sourceRef": map[string]any{"kind": "GitRepository", "name": "src"}}, nil)
+	c, _ := fakeClient(t, source, parent)
+	// No wait_for_ready: the wait for the source is bounded all the same.
+	_, err := runInstanceAction(context.Background(), c, "Kustomization", actionRequest(t, "flux::v1::Kustomization", "apps/web", actionReconcileWithSource, map[string]any{"timeout_seconds": int64(1)}))
+	var op *resource.ResourceOperationError
+	mapped := classifier{}.ClassifyError(err)
+	if !asOperation(mapped, &op) || op.Code != "TIMEOUT" {
+		t.Fatalf("err=%v mapped=%v", err, mapped)
+	}
+}

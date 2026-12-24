@@ -6,11 +6,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -23,7 +20,11 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
 
-const pollInterval = 5 * time.Second
+// The query dimensions of every Flux type.
+const (
+	DimensionNamespace = "namespace"
+	DimensionID        = "id"
+)
 
 // Settings is the plugin's settings: the list of kubeconfig files.
 func Settings() []settings.Setting {
@@ -237,21 +238,32 @@ func kindOperations(k kindDef) []resource.Operation {
 }
 
 func resourceType(typ, label, noun string, operations []resource.Operation) resource.ResourceType {
+	// Every capability serves every value of both dimensions; a request narrows by them.
+	served := func() resource.QueryScope {
+		return resource.QueryScope{
+			{Dimension: DimensionNamespace, Match: resource.ScopeAny},
+			{Dimension: DimensionID, Match: resource.ScopeAny},
+		}
+	}
 	capabilities := make([]resource.Capability, 0, len(operations)+1)
 	for _, op := range operations {
-		capabilities = append(capabilities, resource.Capability{Operation: op, Scope: resource.QueryScope{}})
+		capabilities = append(capabilities, resource.Capability{Operation: op, Scope: served()})
 	}
 	capabilities = append(capabilities, resource.Capability{
 		Operation: resource.OperationSourceUpdates,
-		Scope:     resource.QueryScope{},
+		Scope:     served(),
 		Guarantee: resource.ContinuityBestEffort,
 	})
 	return resource.ResourceType{
-		Type:                  typ,
-		DisplayName:           label,
-		Description:           "Flux " + noun + " objects.",
-		IdentityDimensions:    []resource.Dimension{},
-		QueryDimensions:       []resource.Dimension{},
+		Type:               typ,
+		DisplayName:        label,
+		Description:        "Flux " + noun + " objects.",
+		IdentityDimensions: []resource.Dimension{},
+		// The namespace narrows a read to one namespace. The id (`<namespace>/<name>`) selects one record, so a page reads one object with a get and a watch of its name and never lists the kind.
+		QueryDimensions: []resource.Dimension{
+			{Name: DimensionNamespace},
+			{Name: DimensionID, SelectsID: true},
+		},
 		Representations:       []resource.Representation{nativeRepresentation()},
 		DefaultRepresentation: representationID,
 		Capabilities:          capabilities,
@@ -300,286 +312,6 @@ func kindRegistration(kind, typ string, actions []sdkaction.Descriptor) resource
 	return r
 }
 
-// entry is one object of a list, as the record body holds it.
-type entry struct {
-	ID  string
-	Raw []byte
-}
-
-// fetch lists every object of the kind, as bodies.
-func fetch(ctx context.Context, c *fluxClient, kind string) ([]entry, error) {
-	namespace := ""
-	if kind == kindController {
-		namespace = controllerNamespace
-	}
-	objects, err := c.list(ctx, kind, namespace)
-	if err != nil {
-		return nil, err
-	}
-	entries := make([]entry, 0, len(objects))
-	for _, object := range objects {
-		if kind == kindController && !isControllerDeployment(object) {
-			continue
-		}
-		e, err := entryOf(kind, object)
-		if err != nil {
-			return nil, err
-		}
-		entries = append(entries, e)
-	}
-	return entries, nil
-}
-
-// entryOf makes the body of an object: the object itself, without the noise of managed fields, and the omniview member.
-func entryOf(kind string, object map[string]any) (entry, error) {
-	meta := objectMap(object["metadata"])
-	if meta == nil {
-		return entry{}, resource.NewError("PROVIDER_ERROR", "The cluster returned an object with no metadata.")
-	}
-	delete(meta, "managedFields")
-	if kind == kindController {
-		withControllerOmniview(object)
-	} else {
-		withOmniview(kind, object)
-	}
-	raw, err := json.Marshal(object)
-	if err != nil {
-		return entry{}, &resource.ResourceOperationError{Err: err, Code: "PROVIDER_ERROR", Message: "The cluster returned an object that cannot be read."}
-	}
-	return entry{ID: stringField(meta, "namespace") + "/" + stringField(meta, "name"), Raw: raw}, nil
-}
-
-func reference(provider, authority, typ, id string) resource.ResourceReference {
-	return resource.ResourceReference{Address: resource.ResourceAddress{
-		Provider: provider, Authority: authority, Type: typ, Scope: []resource.ScopeEntry{}, ID: id,
-	}}
-}
-
-func record(ref resource.ResourceReference, e entry) (resource.Record, error) {
-	body, err := resource.JSONToValue(e.Raw)
-	if err != nil {
-		return resource.Record{}, &resource.ResourceOperationError{Err: err, Code: "PROVIDER_ERROR", Message: "The cluster returned an object that cannot be read."}
-	}
-	return resource.Record{
-		Reference:      ref,
-		Body:           body,
-		Representation: nativeRepresentation(),
-		Coverage:       resource.Coverage{Kind: "complete"},
-	}, nil
-}
-
-// splitID splits "<namespace>/<name>".
-func splitID(id string) (namespace, name string, ok bool) {
-	namespace, name, ok = strings.Cut(id, "/")
-	return namespace, name, ok && namespace != "" && name != "" && !strings.Contains(name, "/")
-}
-
-func getRecord(ctx context.Context, c *fluxClient, kind string, req resource.GetRequest) (resource.Record, error) {
-	id := req.Reference.Address.ID
-	namespace, name, ok := splitID(id)
-	if !ok {
-		return resource.Record{}, resource.NewError("NOT_FOUND", "No "+kind+" with ID "+id+" exists in this cluster.")
-	}
-	def, _ := kindByName(kind)
-	if kind == kindController {
-		object, err := c.getDeployment(ctx, namespace, name)
-		if err != nil {
-			return resource.Record{}, err
-		}
-		if !isControllerDeployment(object) {
-			return resource.Record{}, resource.NewError("NOT_FOUND", "No Flux controller with ID "+id+" exists in this cluster.")
-		}
-		e, err := entryOf(kind, object)
-		if err != nil {
-			return resource.Record{}, err
-		}
-		return record(req.Reference, e)
-	}
-	object, err := c.get(ctx, def, namespace, name)
-	if err != nil {
-		return resource.Record{}, err
-	}
-	e, err := entryOf(kind, object)
-	if err != nil {
-		return resource.Record{}, err
-	}
-	return record(req.Reference, e)
-}
-
-func (c *fluxClient) getDeployment(ctx context.Context, namespace, name string) (map[string]any, error) {
-	return c.get(ctx, kindDef{Kind: kindController}, namespace, name)
-}
-
-// enumerate pages through the kind sorted by ID. The cursor is the last ID of the previous page, so an object added
-// or removed between pages shifts no other object onto or off a page.
-func enumerate(ctx context.Context, c *fluxClient, kind string, req resource.EnumerateRequest) (resource.SourcePage, error) {
-	entries, err := fetch(ctx, c, kind)
-	if err != nil {
-		return resource.SourcePage{}, err
-	}
-	slices.SortFunc(entries, func(a, b entry) int { return strings.Compare(a.ID, b.ID) })
-	start := 0
-	if req.Cursor != nil {
-		after := *req.Cursor
-		start, _ = slices.BinarySearchFunc(entries, after, func(e entry, id string) int { return strings.Compare(e.ID, id) })
-		if start < len(entries) && entries[start].ID == after {
-			start++
-		}
-	}
-	size := int(req.PageSize)
-	if size == 0 || size > resource.MaxPageRecords {
-		size = resource.MaxPageRecords
-	}
-	end := min(start+size, len(entries))
-	target := req.Target
-	records := make([]resource.Record, 0, end-start)
-	for _, e := range entries[start:end] {
-		rec, err := record(reference(target.Provider, target.Authority, target.Type, e.ID), e)
-		if err != nil {
-			return resource.SourcePage{}, err
-		}
-		records = append(records, rec)
-	}
-	total := strconv.Itoa(len(entries))
-	page := resource.SourcePage{
-		Records:     records,
-		Count:       resource.Count{Kind: "exact", Value: &total},
-		Coverage:    resource.Coverage{Kind: "complete"},
-		Consistency: "bestEffort",
-	}
-	if end < len(entries) {
-		next := entries[end-1].ID
-		page.NextCursor = &next
-	}
-	return page, nil
-}
-
-// source gives a snapshot, then the differences of a poll every few seconds.
-func source(ctx context.Context, c *fluxClient, kind string, req resource.SourceRequest, emit resource.SourceEmitter) error {
-	p := &pollSource{kind: kind, client: c, target: req.Target, binding: req.Representation, emit: emit, maxBatchItems: int(req.Limits.MaxBatchItems), seen: map[string]seenEntry{}}
-	if err := p.poll(ctx, true); err != nil {
-		return err
-	}
-	if p.terminal {
-		return nil
-	}
-	ticker := time.NewTicker(pollInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-			if err := p.poll(ctx, false); err != nil {
-				return err
-			}
-			if p.terminal {
-				return nil
-			}
-		}
-	}
-}
-
-type seenEntry struct {
-	raw       []byte
-	reference resource.ResourceReference
-}
-
-type pollSource struct {
-	kind          string
-	client        *fluxClient
-	target        resource.ReadTarget
-	binding       resource.Representation
-	emit          resource.SourceEmitter
-	seen          map[string]seenEntry
-	maxBatchItems int
-	terminal      bool
-}
-
-func (p *pollSource) terminate(ctx context.Context, reason, text string) error {
-	if err := p.emit.Reset(ctx, reason, text); err != nil {
-		return err
-	}
-	p.terminal = true
-	return nil
-}
-
-func (p *pollSource) poll(ctx context.Context, initial bool) error {
-	entries, err := fetch(ctx, p.client, p.kind)
-	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if apierrors.IsUnauthorized(err) || apierrors.IsForbidden(err) {
-			return classifier{}.ClassifyError(err)
-		}
-		fluxLog().Warnw(ctx, "source poll failed", "kind", p.kind)
-		return p.terminate(ctx, resource.SourceResetSourceInvalidated, "Unable to list Flux resources.")
-	}
-	current := make(map[string]seenEntry, len(entries))
-	observations := make([]resource.SourceObservation, 0, len(entries))
-	var changes []resource.SourceChange
-	for _, e := range entries {
-		prev, known := p.seen[e.ID]
-		if known && string(prev.raw) == string(e.Raw) {
-			current[e.ID] = prev
-			continue
-		}
-		rec, err := record(reference(p.target.Provider, p.target.Authority, p.target.Type, e.ID), e)
-		if err != nil {
-			return err
-		}
-		if rec.Representation != p.binding {
-			return p.terminate(ctx, resource.SourceResetBindingChanged, "Source binding changed.")
-		}
-		current[e.ID] = seenEntry{raw: e.Raw, reference: rec.Reference}
-		observation := resource.SourceObservation{Record: resource.CompactSourceRecord(rec)}
-		if initial {
-			observations = append(observations, observation)
-		} else {
-			changes = append(changes, resource.SourceChange{Kind: resource.SourceChangeUpsert, Observation: &observation})
-		}
-	}
-	if initial {
-		if err := p.emit.Snapshot(ctx, observations); err != nil {
-			return err
-		}
-		coverage := resource.SourceCoverage{Enumeration: resource.EnumerationExhausted, Consistency: resource.ConsistencyBestEffort, Limitations: []string{"5s polling diff; intermediate states between polls are not observed"}}
-		if err := p.emit.EndSnapshot(ctx, coverage, resource.ContinuityBestEffort); err != nil {
-			return err
-		}
-	} else {
-		for id, prev := range p.seen {
-			if _, ok := current[id]; !ok {
-				ref := prev.reference
-				changes = append(changes, resource.SourceChange{Kind: resource.SourceChangeRemove, Reference: &ref})
-			}
-		}
-		for len(changes) > 0 {
-			n := min(len(changes), p.maxBatchItems)
-			if err := p.emitChanges(ctx, changes[:n]); err != nil {
-				return err
-			}
-			changes = changes[n:]
-		}
-	}
-	p.seen = current
-	return nil
-}
-
-// emitChanges splits batches that the SDK's resource limits refuse.
-func (p *pollSource) emitChanges(ctx context.Context, changes []resource.SourceChange) error {
-	err := p.emit.Changes(ctx, changes, nil)
-	if err == nil || len(changes) == 1 || resource.ErrorCode(err) != "RESOURCE_LIMIT" {
-		return err
-	}
-	mid := len(changes) / 2
-	if err := p.emitChanges(ctx, changes[:mid]); err != nil {
-		return err
-	}
-	return p.emitChanges(ctx, changes[mid:])
-}
-
 // classifier maps failures of the cluster to the public errors of the SDK. The words are fixed: what the cluster says
 // can hold things a person never meant to share.
 type classifier struct{}
@@ -605,7 +337,9 @@ func (classifier) ClassifyError(err error) error {
 		return &resource.ResourceOperationError{Err: err, Code: "INVALID_INPUT", Title: "Rejected by the cluster", Message: "The cluster rejected the request."}
 	case apierrors.IsTimeout(err), apierrors.IsServerTimeout(err):
 		return &resource.ResourceOperationError{Err: err, Code: "TIMEOUT", Title: "Timed out", Message: "The cluster did not answer in time."}
-	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+	case errors.Is(err, context.DeadlineExceeded):
+		return &resource.ResourceOperationError{Err: err, Code: "TIMEOUT", Title: "Timed out", Message: "The operation timed out."}
+	case errors.Is(err, context.Canceled):
 		return err
 	}
 	return &resource.ResourceOperationError{Err: err, Code: "PROVIDER_ERROR", Title: "Cluster error", Message: "The cluster could not be read."}
