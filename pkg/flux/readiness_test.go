@@ -1,16 +1,6 @@
 package flux
 
-import (
-	"context"
-	"errors"
-	"testing"
-	"time"
-
-	resource "github.com/omniviewdev/plugin-sdk/pkg/resource/v2"
-	"github.com/omniviewdev/plugin-sdk/pkg/v1/hostconnections"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
-)
+import "testing"
 
 func TestReadinessRequiresCurrentTimestampAndGeneration(t *testing.T) {
 	object := map[string]any{
@@ -35,17 +25,6 @@ func TestReadinessRequiresCurrentTimestampAndGeneration(t *testing.T) {
 	}
 }
 
-func TestWaitStopsOnCancellationBeforeDispatch(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	client := &updateFixture{}
-	a := access{client: client}
-	_, err := a.waitReady(ctx, hostconnections.ResolvedTarget{}, resource.ResourceType{}, "ns", "name", "now")
-	if !errors.Is(err, context.Canceled) || client.reads != 0 {
-		t.Fatalf("reads=%d err=%v", client.reads, err)
-	}
-}
-
 func TestReadinessUsesReadyConditionGeneration(t *testing.T) {
 	object := map[string]any{"metadata": map[string]any{"generation": int64(3)}, "status": map[string]any{"lastHandledReconcileAt": "now", "conditions": []any{map[string]any{"type": "Ready", "status": "True", "observedGeneration": int64(3)}}}}
 	ready, terminal := readyObservation(object, "now")
@@ -55,22 +34,5 @@ func TestReadinessUsesReadyConditionGeneration(t *testing.T) {
 	f, include := findingFor("GitRepository", object)
 	if include || f.Ready == nil || !*f.Ready {
 		t.Fatalf("condition fallback lost: %+v", f)
-	}
-}
-
-func TestWaitDeadlineAndGRPCTimeoutClassification(t *testing.T) {
-	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
-	defer cancel()
-	f := &updateFixture{}
-	a := access{client: f}
-	_, err := a.waitReady(ctx, hostconnections.ResolvedTarget{}, resource.ResourceType{}, "ns", "name", "now")
-	if !errors.Is(err, context.DeadlineExceeded) || f.reads != 0 {
-		t.Fatalf("reads=%d err=%v", f.reads, err)
-	}
-	for _, cause := range []error{err, status.Error(codes.DeadlineExceeded, "private")} {
-		mapped := mapTimeout(cause)
-		if resource.ErrorCode(mapped) != "TIMEOUT" || !errors.Is(mapped, cause) {
-			t.Fatalf("timeout=%v cause=%v", mapped, cause)
-		}
 	}
 }

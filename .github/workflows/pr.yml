@@ -1,0 +1,79 @@
+name: PR Validation
+
+on:
+  push:
+    branches: [master, feature/ui-next]
+  pull_request:
+    branches: [master, feature/ui-next]
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Everything the build takes is public: the npm packages at the versions ui/pnpm-lock.yaml holds, and `ov` from the SDK that tools/ov/go.mod pins. No token and no checkout of another repository.
+jobs:
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Build
+        run: go build ./...
+        env:
+          GOWORK: "off"
+
+      - name: Vet
+        run: go vet ./...
+        env:
+          GOWORK: "off"
+
+      - name: Test
+        run: go test -race ./...
+        env:
+          GOWORK: "off"
+
+      - name: Cross-build for Windows
+        run: go build ./...
+        env:
+          GOWORK: "off"
+          GOOS: windows
+          GOARCH: amd64
+
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            tools/ov/go.sum
+
+      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        with:
+          version: 12.14.0
+          node-version-file: "false"
+          install: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26.13.0"
+
+      # The type check, the build, the lint and the tests of the UI, the backend for the platform, the pack and the verify of the archive.
+      - run: hack/package.sh 0.1.0 linux_amd64

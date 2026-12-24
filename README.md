@@ -1,23 +1,47 @@
 # Flux CD plugin
 
-Flux CD tools and views for Kubernetes connections in Omniview.
+Flux CD for Omniview: an Overview of a cluster's Flux resources, a list and a page for every Flux kind, and actions to reconcile, suspend and resume.
 
-## 0.5.0 compatibility
+Flux reads clusters from kubeconfig files itself, as the Kubernetes plugin does. It no longer borrows the Kubernetes plugin's connection, so its pages, lists and buttons work on their own. Its connections have the same ids and keys as the Kubernetes plugin's connections for the same kubeconfig contexts, so Omniview treats them as the same clusters.
 
-Flux 0.5.0 requires Omniview 0.36.0 or later and the compatible Kubernetes plugin from the coordinated release (0.21.0). Upgrade Omniview, Kubernetes, and Flux together. Flux 0.4.2 uses the previous host callback protocol and is not compatible with this cutover; Flux 0.5.0 does not support older hosts.
+## What it does
 
-This release targets SDK v0.20.0 and runtime/Vite plugin 0.36.0. Schema resolution now selects the exact Kubernetes connection, resource type, and catalog representation ID and revision. Referenced schema documents retain that same target, exact document reference, dialect, and local schema root. Schema denial or unavailable schemas do not enable a fallback.
+- **Overview.** The page a connection opens: the Flux controllers (version and readiness), the counts of Flux resources by state, and a table of every deploy and source object, worst state first, with its revision and age; a row's menu offers Reconcile, Reconcile with source, Suspend and Resume as the kind allows. A kind that cannot be read (say, RBAC forbids Buckets) is named in a notice and the rest is drawn; the page fails as a whole only when the connection does or every kind does. When a Flux API group does not answer, a notice names the kinds that could not be read and says the counts are partial.
+- **Lists and pages.** The sidebar groups the 13 Flux kinds as Deploy (Kustomization, HelmRelease), Sources (GitRepository, OCIRepository, HelmRepository, HelmChart, Bucket), Notifications (Alert, Provider, Receiver) and Image automation (ImageRepository, ImagePolicy, ImageUpdateAutomation). Only the kinds the cluster serves are listed. A page of one object shows its status, interval, what is particular to its kind, its conditions and labels, and the object as JSON. A reference to another Flux object opens that object's page.
+- **Actions.** *Reconcile*, *Reconcile with source* (Kustomization, HelmRelease, HelmChart), *Suspend* and *Resume* are actions of the Flux types. Omniview offers them on rows and on the header of an object's page, and AI agents can run them. *Flux status* is a connection action for agents.
+- **From the Kubernetes cluster view.** When a cluster serves Flux's Kustomization type, the Kubernetes status bar shows **Flux**; pressing it opens Flux's Overview for the same cluster. The Kubernetes cluster overview says "Flux: Installed".
 
-Flux remains a tools/UI plugin, not a resource provider. Its Kubernetes owner grants remain limited to catalog, get, enumerate, and update on the existing five Flux API-group patterns. Schema resolution uses the existing catalog grant; it does not require broader permissions or direct Kubernetes credentials.
+## Live updates
 
-## Coordinated release
+Each list is one LIST and then a WATCH from its resourceVersion (client-go's RetryWatcher). If the watch cannot be resumed the kind is listed again and the difference is sent. A page of one object watches only that object, by name. Records carry the object's uid as incarnation and its resourceVersion as source revision. Reads narrow by the `namespace` and `id` query dimensions.
 
-Version 0.5.0 is release preparation, not a publication receipt. Before the upstream maintainer releases it:
+## Connections
 
-- Publish SDK v0.20.0 and runtime/Vite plugin 0.36.0, then refresh `go.sum` and `ui/pnpm-lock.yaml` from those public packages. Keep the existing grpc-go fork replacement.
-- Validate the Go backend, UI, and canonical plugin archives against the coordinated host and Kubernetes release. Exercise schema denial and target isolation, status, reconcile, suspend/resume, controller discovery, and complete live collections.
-- Release through the upstream maintainer and existing `mononen` publisher as plugin `flux`, with minimum IDE version 0.36.0. A fork or pull request is not a compatible marketplace release.
+The setting **Kubeconfig files** (default `~/.kube/config`) lists the kubeconfig files to read. Each context becomes a connection. A file that cannot be read is skipped and the others still load. Set the same list in the Kubernetes plugin to see the same clusters in both.
 
-The existing publish workflow retains its configured marketplace API and publisher identity. Its minimum IDE version is 0.36.0.
+## Agent actions
 
-Every release, prereleases included, needs release notes in `docs/releases/<version>.md`, committed before tagging. The publish workflow fails before the build if the file is missing or has only headings or comments, including on a dry run. Feature-channel builds do not need it.
+| Agent tool | Action | What it does |
+| --- | --- | --- |
+| `flux_status` | `status` (connection action) | Lists suspended, stalled, failing and not-ready objects, with their reason and message. Parameters: `namespace`, `kinds`. |
+| `flux_reconcile` | `reconcile`, `reconcile-with-source` (instance actions) | Sets `reconcile.fluxcd.io/requestedAt`; with a source, annotates the source first. Parameters: `wait_for_ready`, `timeout_seconds` (1 to 90, 60 when omitted). |
+| `flux_suspend` | `suspend` | Sets `spec.suspend: true`. |
+| `flux_resume` | `resume` | Sets `spec.suspend: false` and requests a reconcile. Parameters as `reconcile`. |
+
+## Requirements
+
+Flux needs Omniview 0.37.0 or later, the first host that reads `extensions.v2.json`. It is built on plugin-sdk v0.69.0 and the new UI (`@omniviewdev/kit`, `@omniviewdev/runtime` `ui/v2`).
+
+## Development
+
+```sh
+GOWORK=off go build ./... && GOWORK=off go vet ./... && GOWORK=off go test ./...
+cd ui && pnpm install && pnpm typecheck && pnpm lint && pnpm test && pnpm build
+hack/package.sh 0.0.0 linux_amd64        # builds, packs and verifies dist/flux-linux_amd64.tar.gz
+```
+
+`hack/package.sh` builds `ov` from `tools/ov`, which pins the SDK and repeats its `replace` lines, then packs with `ov plugin pack` and checks each archive with `ov plugin verify`.
+
+## Releases
+
+Every release, prereleases included, needs release notes in `docs/releases/<version>.md`, committed before tagging. The publish workflow fails before the build if the file is missing or has only headings or comments, including on a dry run. Feature-channel builds do not need it. Every publish workflow sets the minimum Omniview version to 0.37.0.

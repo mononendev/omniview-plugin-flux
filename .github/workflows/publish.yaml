@@ -7,7 +7,7 @@ name: Publish Plugin
 # cluster instead of through the public hostname. The archives themselves are
 # still uploaded to the public storage hostname the API signs upload links for.
 #
-# SDK v0.20.0 requires Go 1.27. Coordinate publication with host v0.36.0.
+# SDK v0.69.0 requires Go 1.27 and Omniview 0.37.0, the first host that reads extensions.v2.json.
 # After the release PR is merged and CI passes, tag the merged commit with
 # the plugin.yaml version and push the tag. A tag push publishes the plugin
 # and creates a GitHub release; workflow_dispatch can package a dry run.
@@ -75,7 +75,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: "26.13.0"
           cache: pnpm
           cache-dependency-path: ui/pnpm-lock.yaml
 
@@ -114,7 +114,7 @@ jobs:
           publisher-slug: mononen
           plugin-id: flux
           version: ${{ steps.version.outputs.value }}
-          min-ide-version: "0.36.0"
+          min-ide-version: "0.37.0"
           changelog-file: docs/releases/${{ steps.version.outputs.value }}.md
           artifact-path: dist/
           architectures: ${{ steps.version.outputs.platforms }}

@@ -49,7 +49,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.channel.outputs.enabled == 'true'
         with:
-          node-version: 24
+          node-version: "26.13.0"
           cache: pnpm
           cache-dependency-path: ui/pnpm-lock.yaml
 
@@ -99,4 +99,5 @@ jobs:
           version: ${{ steps.channel.outputs.version }}
           artifact-path: dist/
           architectures: ${{ steps.publish.outputs.platforms }}
+          min-ide-version: "0.37.0"
           channel: ${{ steps.channel.outputs.channel }}
