@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "exactOptionalPropertyTypes": true,
+    "incremental": false
+  },
+  "include": [],
+  "exclude": [],
+  "files": ["./src/extension.ts", "./src/features.ts", "./src/vite-env.d.ts"]
+}

@@ -74,100 +74,62 @@ func staticObject(key objectKey, object map[string]any) bool {
 	return strings.EqualFold(key.Kind, "Alert") || strings.EqualFold(key.Kind, "Provider") || (strings.EqualFold(key.Kind, "HelmRepository") && strings.EqualFold(stringField(objectMap(object["spec"]), "type"), "oci"))
 }
 
-func (a *access) reconcileGraph(ctx context.Context, key objectKey, timestamp string, wait, withSource bool, visited map[objectKey]bool) (map[string]any, error) {
+func unsupported() error { return resource.NewError("UNSUPPORTED", "The operation is not supported.") }
+
+// reconcileGraph annotates the object, and with withSource first the source it reads, so that the controller acts at
+// once. With wait it returns when the controller has handled the request.
+func (c *fluxClient) reconcileGraph(ctx context.Context, key objectKey, timestamp string, wait, withSource bool, visited map[objectKey]bool) (map[string]any, error) {
 	canonical := objectKey{strings.ToLower(key.Kind), key.Namespace, key.Name}
 	if visited[canonical] {
-		return nil, unsupported()
+		return nil, resource.NewError("INVALID_REQUEST", "The sources of "+key.Kind+" "+key.Name+" refer to each other.")
 	}
 	visited[canonical] = true
-	target, typ, rep, err := a.target(ctx, key.Kind, key.Namespace)
-	if err != nil {
-		return nil, err
+	kind, ok := kindByName(key.Kind)
+	if !ok || !kind.Reconcilable {
+		return nil, resource.NewError("UNSUPPORTED", key.Kind+" has no controller to reconcile it.")
 	}
-	record, err := a.get(ctx, target, typ, key.Namespace, key.Name)
-	if err != nil {
-		return nil, err
-	}
-	body, err := nativeObject(record)
+	body, err := c.get(ctx, kind, key.Namespace, key.Name)
 	if err != nil {
 		return nil, err
 	}
 	if suspended, _ := objectMap(body["spec"])["suspend"].(bool); suspended {
-		return nil, unsupported()
+		return nil, resource.NewError("INVALID_REQUEST", key.Kind+" "+key.Name+" is suspended.")
 	}
 	if staticObject(key, body) {
-		return nil, unsupported()
+		return nil, resource.NewError("INVALID_REQUEST", key.Kind+" "+key.Name+" has no controller to reconcile it.")
 	}
-	if _, err := a.schema(ctx, typ, rep, "status", "lastHandledReconcileAt"); err != nil {
-		return nil, err
-	}
-	if _, err := a.schema(ctx, typ, rep, "status", "conditions"); err != nil {
-		return nil, err
-	}
-	var source objectKey
-	var hasSource bool
 	if withSource {
 		child, ok, err := sourceOf(key, body)
 		if err != nil {
 			return nil, err
 		}
-		source, hasSource = child, ok
 		if ok {
-			childTarget, childType, _, err := a.target(ctx, child.Kind, child.Namespace)
-			if err != nil {
-				return nil, err
+			childKind, found := kindByName(child.Kind)
+			if !found {
+				return nil, unsupported()
 			}
-			childRecord, err := a.get(ctx, childTarget, childType, child.Namespace, child.Name)
-			if err != nil {
-				return nil, err
-			}
-			childBody, err := nativeObject(childRecord)
+			childBody, err := c.get(ctx, childKind, child.Namespace, child.Name)
 			if err != nil {
 				return nil, err
 			}
 			if suspended, _ := objectMap(childBody["spec"])["suspend"].(bool); suspended {
-				return nil, unsupported()
+				return nil, resource.NewError("INVALID_REQUEST", "The source "+child.Kind+" "+child.Name+" is suspended.")
 			}
 			if !staticObject(child, childBody) {
-				if _, err := a.reconcileGraph(ctx, child, timestamp, true, true, visited); err != nil {
+				if _, err := c.reconcileGraph(ctx, child, timestamp, true, true, visited); err != nil {
 					return nil, err
 				}
 			}
 		}
 	}
-	record, err = a.update(ctx, target, typ, key.Namespace, key.Name, func(body map[string]any) error {
-		if suspended, _ := objectMap(body["spec"])["suspend"].(bool); suspended || staticObject(key, body) {
-			return unsupported()
-		}
-		if withSource {
-			current, ok, err := sourceOf(key, body)
-			if err != nil {
-				return err
-			}
-			if ok != hasSource || current != source {
-				return resource.NewError("CONFLICT", "The object changed during the update.")
-			}
-		}
-		metadata := objectMap(body["metadata"])
-		if metadata == nil {
-			return unsupported()
-		}
-		annotations := objectMap(metadata["annotations"])
-		if annotations == nil {
-			annotations = map[string]any{}
-			metadata["annotations"] = annotations
-		}
-		annotations["reconcile.fluxcd.io/requestedAt"] = timestamp
-		return nil
+	stored, err := c.patchObject(ctx, kind, key.Namespace, key.Name, map[string]any{
+		"metadata": map[string]any{"annotations": map[string]any{reconcileAnnotation: timestamp}},
 	})
 	if err != nil {
 		return nil, err
 	}
 	if wait {
-		record, err = a.waitReady(ctx, target, typ, key.Namespace, key.Name, timestamp)
-		if err != nil {
-			return nil, err
-		}
+		return c.waitReady(ctx, kind, key.Namespace, key.Name, timestamp)
 	}
-	return nativeObject(record)
+	return stored, nil
 }

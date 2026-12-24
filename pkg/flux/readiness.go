@@ -2,11 +2,9 @@ package flux
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	resource "github.com/omniviewdev/plugin-sdk/pkg/resource/v2"
-	"github.com/omniviewdev/plugin-sdk/pkg/v1/hostconnections"
 )
 
 func objectMap(value any) map[string]any { result, _ := value.(map[string]any); return result }
@@ -62,31 +60,28 @@ func readyObservation(object map[string]any, requested string) (bool, bool) {
 	return stringField(ready, "status") == "True", false
 }
 
-func (a *access) waitReady(ctx context.Context, target hostconnections.ResolvedTarget, typ resource.ResourceType, namespace, name, requested string) (resource.Record, error) {
+// waitReady polls the object until the controller has handled the requested reconcile and says whether it is ready.
+func (c *fluxClient) waitReady(ctx context.Context, kind kindDef, namespace, name, requested string) (map[string]any, error) {
 	for {
 		if err := ctx.Err(); err != nil {
-			return resource.Record{}, err
+			return nil, err
 		}
-		record, err := a.get(ctx, target, typ, namespace, name)
+		object, err := c.get(ctx, kind, namespace, name)
 		if err != nil {
-			return resource.Record{}, err
+			return nil, err
 		}
-		body, err := resource.NativeFromValue(record.Body)
-		if err != nil {
-			return resource.Record{}, err
-		}
-		ready, terminal := readyObservation(objectMap(body), requested)
+		ready, terminal := readyObservation(object, requested)
 		if ready {
-			return record, nil
+			return object, nil
 		}
 		if terminal {
-			return resource.Record{}, errors.New("reconciliation did not become ready")
+			return nil, resource.NewError("PROVIDER_ERROR", "Reconciliation did not become ready.")
 		}
 		timer := time.NewTimer(time.Second)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return resource.Record{}, ctx.Err()
+			return nil, ctx.Err()
 		case <-timer.C:
 		}
 	}
