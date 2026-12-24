@@ -1,5 +1,5 @@
 PLUGIN_ID := flux
-PLATFORMS ?= darwin_arm64 darwin_amd64 linux_amd64 linux_arm64 windows_amd64
+PLATFORMS ?= darwin_arm64 darwin_amd64 linux_amd64 linux_arm64 windows_amd64 windows_arm64
 # Releases pass the tag here; the default is whatever plugin.yaml says.
 VERSION ?= $(shell sed -n 's/^version: *//p' plugin.yaml)
 
