@@ -99,5 +99,7 @@ jobs:
           version: ${{ steps.channel.outputs.version }}
           artifact-path: dist/
           architectures: ${{ steps.publish.outputs.platforms }}
-          min-ide-version: "0.37.0"
+          # Desktop feature builds report host version 0.35.2; a higher minimum hides
+          # these builds from them. Stable releases set their own in publish.yaml.
+          min-ide-version: "0.35.2"
           channel: ${{ steps.channel.outputs.channel }}
