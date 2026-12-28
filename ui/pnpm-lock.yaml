@@ -163,28 +163,28 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@omniviewdev/vite-plugin>@omniviewdev/runtime': 0.36.1-feature-ui-next.1223.1
+  '@omniviewdev/vite-plugin>@omniviewdev/runtime': 0.37.0
 
 importers:
 
   .:
     dependencies:
       '@omniviewdev/kit':
-        specifier: 0.36.1-feature-ui-next.1223.1
-        version: 0.36.1-feature-ui-next.1223.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.37.0
+        version: 0.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@omniviewdev/kubernetes-extension-points':
-        specifier: 2.0.0-feature-ui-next.274.1
-        version: 2.0.0-feature-ui-next.274.1(@omniviewdev/runtime@0.36.1-feature-ui-next.1223.1(@omniviewdev/kit@0.36.1-feature-ui-next.1223.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+        specifier: 3.0.0
+        version: 3.0.0(@omniviewdev/runtime@0.37.0(@omniviewdev/kit@0.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       '@omniviewdev/runtime':
-        specifier: 0.36.1-feature-ui-next.1223.1
-        version: 0.36.1-feature-ui-next.1223.1(@omniviewdev/kit@0.36.1-feature-ui-next.1223.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.37.0
+        version: 0.37.0(@omniviewdev/kit@0.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
     devDependencies:
       '@omniviewdev/vite-plugin':
-        specifier: 0.36.1-feature-ui-next.1223.1
-        version: 0.36.1-feature-ui-next.1223.1(@omniviewdev/kit@0.36.1-feature-ui-next.1223.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@7.3.7(@types/node@26.6.5)(yaml@2.9.1))
+        specifier: 0.37.0
+        version: 0.37.0(@omniviewdev/kit@0.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@7.3.8(@types/node@26.6.5)(yaml@2.9.1))
       '@tanstack/react-query':
         specifier: 5.105.0
         version: 5.105.0(@types/react@19.3.0)(react@19.3.1)
@@ -193,7 +193,7 @@ importers:
         version: 10.4.2
       '@testing-library/jest-dom':
         specifier: 7.0.1
-        version: 7.0.1(@testing-library/dom@10.4.2)(vitest@5.1.2(@types/node@26.6.5)(jsdom@31.3.0)(vite@7.3.7(@types/node@26.6.5)(yaml@2.9.1)))
+        version: 7.0.1(@testing-library/dom@10.4.2)(vitest@5.1.2(@types/node@26.6.5)(jsdom@31.3.0)(vite@7.3.8(@types/node@26.6.5)(yaml@2.9.1)))
       '@testing-library/react':
         specifier: 16.3.3
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -208,7 +208,7 @@ importers:
         version: 19.3.0(@types/react@19.3.0)
       '@vitejs/plugin-react':
         specifier: 5.2.0
-        version: 5.2.0(vite@7.3.7(@types/node@26.6.5)(yaml@2.9.1))
+        version: 5.2.0(vite@7.3.8(@types/node@26.6.5)(yaml@2.9.1))
       babel-plugin-react-compiler:
         specifier: 1.0.0
         version: 1.0.0
@@ -231,11 +231,11 @@ importers:
         specifier: 8.72.1
         version: 8.72.1(@typescript/typescript6@6.0.2)(eslint@10.13.0)
       vite:
-        specifier: 7.3.7
-        version: 7.3.7(@types/node@26.6.5)(yaml@2.9.1)
+        specifier: 7.3.8
+        version: 7.3.8(@types/node@26.6.5)(yaml@2.9.1)
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@types/node@26.6.5)(jsdom@31.3.0)(vite@7.3.7(@types/node@26.6.5)(yaml@2.9.1))
+        version: 5.1.2(@types/node@26.6.5)(jsdom@31.3.0)(vite@7.3.8(@types/node@26.6.5)(yaml@2.9.1))
 
 packages:
 
@@ -585,22 +585,22 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@omniviewdev/kit@0.36.1-feature-ui-next.1223.1':
-    resolution: {integrity: sha512-wfhAU/sJLfg4tL+RVMY63Tt0ZMJ5hn0hUZOUiazTwrT9pmqGjG2+ta9wiy/DUh2BUgsIc/CsQYOJt9njs2bePQ==}
+  '@omniviewdev/kit@0.37.0':
+    resolution: {integrity: sha512-9UjVoVEd298vV64zrcfjqYcm2odIyuDe7py+j7+G7+R31L+9xst3rvWafjmJ/Rhe70Cp1yY5SgTnRl68rYpNKQ==}
     peerDependencies:
       react: ^19.3.1
       react-dom: ^19.3.1
 
-  '@omniviewdev/kubernetes-extension-points@2.0.0-feature-ui-next.274.1':
-    resolution: {integrity: sha512-emdTUJtxkoJ7kab1717j2N5fEp9ggguf6l8gydKauT2ug3ZaqoV7yYNWE1+K6JE3lQ0N6WXdqT1Y+MBQsNhPrg==}
+  '@omniviewdev/kubernetes-extension-points@3.0.0':
+    resolution: {integrity: sha512-PQHe1+F/DGtosyeQIxhVpOGZlIkjogdSV+ysssNQTYeJJmYjbjfRukcTkNT9toAUrQLcKlMutfU6LaOGDoMNfg==}
     peerDependencies:
-      '@omniviewdev/runtime': 0.7.4 || >=0.36.1-feature-ui-next.0 || >=0.37.0-0
+      '@omniviewdev/runtime': '>=0.36.1-feature-ui-next.1667.1 || >=0.37.0-0'
 
-  '@omniviewdev/runtime@0.36.1-feature-ui-next.1223.1':
-    resolution: {integrity: sha512-iIdvdQFF83yLs+PhR9PbAhmPRuNZJmsDZTCKTfAfBhdPmouYOllXhUGzYCAWxiplH6js5fNfj/Zb3cKLkxL8qA==}
+  '@omniviewdev/runtime@0.37.0':
+    resolution: {integrity: sha512-BKxMIZEnUYaoGAnKyEe0p56O95vZtDwSlYYSE6LjY/mRglgdXx0MhwD9wXkbmYD7ufmj13ZzFBV48Ms6n3dKZA==}
     peerDependencies:
       '@omniviewdev/base-ui': ~0.17.0
-      '@omniviewdev/kit': ^0.36.1-feature-ui-next.1223.1
+      '@omniviewdev/kit': ^0.37.0
       '@tanstack/react-query': ^5.105.0
       react: ^19.3.1
       react-dom: ^19.3.1
@@ -611,10 +611,11 @@ packages:
       react-router:
         optional: true
 
-  '@omniviewdev/vite-plugin@0.36.1-feature-ui-next.1223.1':
-    resolution: {integrity: sha512-ow/r7WfR6K6wub9rJRMOdnfaj16f+Y2g14H5f9LqmXK0dmk6KM79lk5zusG617M2WUG6E0VGsKPPps+LcOyqdA==}
+  '@omniviewdev/vite-plugin@0.37.0':
+    resolution: {integrity: sha512-YYeFxVHX4JjUne5iwGL01Y0Hql/bqLVoK6z61aZA8CBlRDUNu4wdQO5+ZR1IuNXIjqFAQ+IVtxgpyHjZTrotJw==}
+    hasBin: true
     peerDependencies:
-      vite: ^7.3.7
+      vite: ^7.3.8
 
   '@oxlint/binding-android-arm-eabi@1.98.0':
     resolution: {integrity: sha512-Zwg7fBmib5IeNHHP1GeJg8jnuAdANJP4d2qLsVYzGXhhxgrm71xaxqhrpbhgaSGWblAqJ4/GOdTgjWRBKxM8Tw==}
@@ -1765,8 +1766,8 @@ packages:
   uri-js@4.4.1:
     resolution: {integrity: sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==}
 
-  vite@7.3.7:
-    resolution: {integrity: sha512-AHEzTORMbi7/7aXp7w7KZ5+DCUdSeLsJz0grY8xHpc9DHdYb0vQu6DqJfm2tOw3gDExNgPgnJTXxM6syYFHaCA==}
+  vite@7.3.8:
+    resolution: {integrity: sha512-3tTi78MAKhVk9h+YZVXMQ8POmneJuE97QUPAWtJghHzhH7BAyiqQOC2KZh1DWOsu/USB2cRXhznPByaabvYXfw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -2183,18 +2184,18 @@ snapshots:
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
     optional: true
 
-  '@omniviewdev/kit@0.36.1-feature-ui-next.1223.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@omniviewdev/kit@0.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@omniviewdev/kubernetes-extension-points@2.0.0-feature-ui-next.274.1(@omniviewdev/runtime@0.36.1-feature-ui-next.1223.1(@omniviewdev/kit@0.36.1-feature-ui-next.1223.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
+  '@omniviewdev/kubernetes-extension-points@3.0.0(@omniviewdev/runtime@0.37.0(@omniviewdev/kit@0.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
     dependencies:
-      '@omniviewdev/runtime': 0.36.1-feature-ui-next.1223.1(@omniviewdev/kit@0.36.1-feature-ui-next.1223.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@omniviewdev/runtime': 0.37.0(@omniviewdev/kit@0.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
-  '@omniviewdev/runtime@0.36.1-feature-ui-next.1223.1(@omniviewdev/kit@0.36.1-feature-ui-next.1223.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@omniviewdev/runtime@0.37.0(@omniviewdev/kit@0.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@omniviewdev/kit': 0.36.1-feature-ui-next.1223.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@omniviewdev/kit': 0.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query': 5.105.0(@types/react@19.3.0)(react@19.3.1)
       '@wailsio/runtime': 3.1.0
       lodash.get: 4.4.2
@@ -2202,12 +2203,12 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
       ts-invariant: 0.10.3
 
-  '@omniviewdev/vite-plugin@0.36.1-feature-ui-next.1223.1(@omniviewdev/kit@0.36.1-feature-ui-next.1223.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@7.3.7(@types/node@26.6.5)(yaml@2.9.1))':
+  '@omniviewdev/vite-plugin@0.37.0(@omniviewdev/kit@0.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@7.3.8(@types/node@26.6.5)(yaml@2.9.1))':
     dependencies:
-      '@omniviewdev/runtime': 0.36.1-feature-ui-next.1223.1(@omniviewdev/kit@0.36.1-feature-ui-next.1223.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@omniviewdev/runtime': 0.37.0(@omniviewdev/kit@0.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       rollup: 4.65.1
       typescript: '@typescript/typescript6@6.0.2'
-      vite: 7.3.7(@types/node@26.6.5)(yaml@2.9.1)
+      vite: 7.3.8(@types/node@26.6.5)(yaml@2.9.1)
       yaml: 2.9.1
     transitivePeerDependencies:
       - '@omniviewdev/base-ui'
@@ -2449,7 +2450,7 @@ snapshots:
       picocolors: 1.1.1
       pretty-format: 27.5.1
 
-  '@testing-library/jest-dom@7.0.1(@testing-library/dom@10.4.2)(vitest@5.1.2(@types/node@26.6.5)(jsdom@31.3.0)(vite@7.3.7(@types/node@26.6.5)(yaml@2.9.1)))':
+  '@testing-library/jest-dom@7.0.1(@testing-library/dom@10.4.2)(vitest@5.1.2(@types/node@26.6.5)(jsdom@31.3.0)(vite@7.3.8(@types/node@26.6.5)(yaml@2.9.1)))':
     dependencies:
       '@adobe/css-tools': 4.5.0
       '@testing-library/dom': 10.4.2
@@ -2459,7 +2460,7 @@ snapshots:
       picocolors: 1.1.1
       redent: 3.0.0
     optionalDependencies:
-      vitest: 5.1.2(@types/node@26.6.5)(jsdom@31.3.0)(vite@7.3.7(@types/node@26.6.5)(yaml@2.9.1))
+      vitest: 5.1.2(@types/node@26.6.5)(jsdom@31.3.0)(vite@7.3.8(@types/node@26.6.5)(yaml@2.9.1))
 
   '@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -2614,7 +2615,7 @@ snapshots:
     dependencies:
       '@typescript/old': typescript@6.0.3
 
-  '@vitejs/plugin-react@5.2.0(vite@7.3.7(@types/node@26.6.5)(yaml@2.9.1))':
+  '@vitejs/plugin-react@5.2.0(vite@7.3.8(@types/node@26.6.5)(yaml@2.9.1))':
     dependencies:
       '@babel/core': 7.29.21
       '@babel/plugin-transform-react-jsx-self': 7.29.7(@babel/core@7.29.21)
@@ -2622,18 +2623,18 @@ snapshots:
       '@rolldown/pluginutils': 1.0.0-rc.3
       '@types/babel__core': 7.20.5
       react-refresh: 0.18.0
-      vite: 7.3.7(@types/node@26.6.5)(yaml@2.9.1)
+      vite: 7.3.8(@types/node@26.6.5)(yaml@2.9.1)
     transitivePeerDependencies:
       - supports-color
 
-  '@vitest/mocker@5.1.2(vite@7.3.7(@types/node@26.6.5)(yaml@2.9.1))':
+  '@vitest/mocker@5.1.2(vite@7.3.8(@types/node@26.6.5)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.5.3
     optionalDependencies:
-      vite: 7.3.7(@types/node@26.6.5)(yaml@2.9.1)
+      vite: 7.3.8(@types/node@26.6.5)(yaml@2.9.1)
 
   '@vitest/spy@5.1.2': {}
 
@@ -3248,7 +3249,7 @@ snapshots:
     dependencies:
       punycode: 2.3.1
 
-  vite@7.3.7(@types/node@26.6.5)(yaml@2.9.1):
+  vite@7.3.8(@types/node@26.6.5)(yaml@2.9.1):
     dependencies:
       esbuild: 0.28.2
       fdir: 6.5.0(picomatch@4.0.7)
@@ -3261,10 +3262,10 @@ snapshots:
       fsevents: 2.3.3
       yaml: 2.9.1
 
-  vitest@5.1.2(@types/node@26.6.5)(jsdom@31.3.0)(vite@7.3.7(@types/node@26.6.5)(yaml@2.9.1)):
+  vitest@5.1.2(@types/node@26.6.5)(jsdom@31.3.0)(vite@7.3.8(@types/node@26.6.5)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@7.3.7(@types/node@26.6.5)(yaml@2.9.1))
+      '@vitest/mocker': 5.1.2(vite@7.3.8(@types/node@26.6.5)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -3275,7 +3276,7 @@ snapshots:
       tinybench: 6.2.6
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
-      vite: 7.3.7(@types/node@26.6.5)(yaml@2.9.1)
+      vite: 7.3.8(@types/node@26.6.5)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 26.6.5

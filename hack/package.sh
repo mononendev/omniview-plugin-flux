@@ -7,7 +7,7 @@ version="${1:?usage: hack/package.sh <version> [platform...]}"; shift
 host="$(go env GOOS)_$(go env GOARCH)"
 [ "$#" -gt 0 ] || set -- "$host"
 export GOWORK=off GOFLAGS=
-# tools/ov/go.mod pins the SDK and repeats its replace lines: `go run …/cmd/ov@v0.69.0` refuses a module with replaces.
+# tools/ov/go.mod pins the SDK and repeats its replace lines: `go run …/cmd/ov@v0.86.0` refuses a module with replaces.
 go build -C tools/ov -o "$PWD/.tools/ov" github.com/omniviewdev/plugin-sdk/cmd/ov
 ov() { "./.tools/ov" "$@"; }
 # The type check, the build, the lint and the tests: the tests read what the build wrote.

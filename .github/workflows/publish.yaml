@@ -7,7 +7,7 @@ name: Publish Plugin
 # cluster instead of through the public hostname. The archives themselves are
 # still uploaded to the public storage hostname the API signs upload links for.
 #
-# SDK v0.69.0 requires Go 1.27 and Omniview 0.37.0, the first host that reads extensions.v2.json.
+# SDK v0.86.0 requires Go 1.27 and Omniview 0.37.0, the first host that reads extensions.v2.json.
 # After the release PR is merged and CI passes, tag the merged commit with
 # the plugin.yaml version and push the tag. A tag push publishes the plugin
 # and creates a GitHub release; workflow_dispatch can package a dry run.

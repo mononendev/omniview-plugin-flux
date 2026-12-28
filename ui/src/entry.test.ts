@@ -1,3 +1,4 @@
+import { admit } from '@omniviewdev/runtime/ui/testing';
 import { typeVisualKey } from '@omniviewdev/runtime/ui/v2';
 import { expect, test } from 'vitest';
 
@@ -7,7 +8,15 @@ import { sidebarNodes } from './sidebar';
 
 const pages = contributionV1.pages as Record<string, { kind: string; resourceType?: string; definition?: { list?: { page: string } } }>;
 
-test('the plugin opens on its Overview, a page of a connection', () => {
+test('the host admits the contribution', () => {
+  expect(admit({ contributionV1 }, 'flux')).toMatchObject({ ok: true });
+});
+
+test('without a cluster the plugin opens on its clusters, which wait for no connection', () => {
+  expect(pages[contributionV1.landing]).toMatchObject({ kind: 'custom', scope: 'plugin' });
+});
+
+test('a cluster opens on its Overview, a page of a connection', () => {
   expect(contributionV1.home).toBe(OVERVIEW_PAGE);
   expect(pages[OVERVIEW_PAGE]).toMatchObject({ kind: 'custom', scope: 'connection' });
 });
@@ -15,7 +24,7 @@ test('the plugin opens on its Overview, a page of a connection', () => {
 test('every Flux kind has a list page and a detail page of its own type', () => {
   expect(FLUX_KINDS).toHaveLength(13);
   for (const kind of FLUX_KINDS) {
-    expect(pages[kind.listPage]?.kind).toBe('list');
+    expect(pages[kind.listPage]?.kind).toBe('filter-list');
     expect(pages[kind.detailPage]?.kind).toBe('detail');
     expect(pages[kind.listPage]?.resourceType).toBe(typeVisualKey(PROVIDER, kind.type));
     expect(pages[kind.detailPage]?.resourceType).toBe(typeVisualKey(PROVIDER, kind.type));
