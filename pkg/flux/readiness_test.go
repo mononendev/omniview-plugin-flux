@@ -36,3 +36,21 @@ func TestReadinessUsesReadyConditionGeneration(t *testing.T) {
 		t.Fatalf("condition fallback lost: %+v", f)
 	}
 }
+
+// The source and kustomize controllers leave status.observedGeneration at -1 until a reconcile succeeds, and say in
+// the Ready condition which generation has failed.
+func TestAFailureBeforeTheFirstSuccessIsTerminal(t *testing.T) {
+	object := map[string]any{
+		"metadata": map[string]any{"generation": int64(1)},
+		"status": map[string]any{"lastHandledReconcileAt": "now", "observedGeneration": int64(-1), "conditions": []any{
+			map[string]any{"type": "Reconciling", "status": "True", "observedGeneration": int64(1)},
+			map[string]any{"type": "Ready", "status": "False", "observedGeneration": int64(1)},
+		}},
+	}
+	if ready, terminal := readyObservation(object, "now"); ready || !terminal {
+		t.Fatalf("ready=%v terminal=%v", ready, terminal)
+	}
+	if f, include := findingFor("Kustomization", object); !include || f.Ready == nil || *f.Ready {
+		t.Fatalf("finding=%+v", f)
+	}
+}

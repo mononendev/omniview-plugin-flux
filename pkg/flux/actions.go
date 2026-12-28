@@ -213,6 +213,16 @@ func runInstanceAction(ctx context.Context, c *fluxClient, kindName string, req 
 	if err != nil {
 		return resource.Value{}, err
 	}
+	// A reference that names an incarnation acts on that one: another object at the address is not it.
+	if want := req.Reference.Incarnation; want != nil {
+		current, err := c.get(ctx, k, namespace, name)
+		if err != nil {
+			return resource.Value{}, err
+		}
+		if stringField(objectMap(current["metadata"]), "uid") != *want {
+			return resource.Value{}, resource.NewError("NOT_FOUND", "The object has been replaced since it was read.")
+		}
+	}
 	// Anything that waits is bounded: a wait for ready, and the wait for a source before its object.
 	if in.WaitForReady || req.Action == actionReconcileWithSource {
 		var cancel context.CancelFunc

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	resource "github.com/omniviewdev/plugin-sdk/pkg/resource/v2"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
 
 type objectKey struct{ Kind, Namespace, Name string }
@@ -109,6 +110,9 @@ func (c *fluxClient) reconcileGraph(ctx context.Context, key objectKey, timestam
 				return nil, unsupported()
 			}
 			childBody, err := c.get(ctx, childKind, child.Namespace, child.Name)
+			if apierrors.IsNotFound(err) {
+				return nil, resource.NewError("NOT_FOUND", "The source "+child.Kind+" "+child.Namespace+"/"+child.Name+" does not exist in this cluster.")
+			}
 			if err != nil {
 				return nil, err
 			}

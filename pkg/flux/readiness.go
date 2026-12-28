@@ -13,14 +13,16 @@ func stringField(value map[string]any, key string) string {
 	return result
 }
 
+// currentGeneration says whether the Ready condition is about the object as it is now. The condition's own generation
+// comes first: the controllers leave the one of the status at -1 until a reconcile succeeds.
 func currentGeneration(meta, status, ready map[string]any) bool {
 	generation, ok := meta["generation"].(int64)
 	if !ok {
 		return false
 	}
-	observed := status["observedGeneration"]
+	observed := ready["observedGeneration"]
 	if observed == nil {
-		observed = ready["observedGeneration"]
+		observed = status["observedGeneration"]
 	}
 	value, ok := observed.(int64)
 	return ok && value == generation
@@ -75,7 +77,11 @@ func (c *fluxClient) waitReady(ctx context.Context, kind kindDef, namespace, nam
 			return object, nil
 		}
 		if terminal {
-			return nil, resource.NewError("PROVIDER_ERROR", "Reconciliation did not become ready.")
+			message := kind.Kind + " " + namespace + "/" + name + " did not become ready."
+			if failed, _ := findingFor(kind.Kind, object); failed.Ready != nil && !*failed.Ready && failed.Message != "" {
+				message += " " + failed.Message
+			}
+			return nil, resource.NewError("PROVIDER_ERROR", message)
 		}
 		timer := time.NewTimer(time.Second)
 		select {

@@ -138,12 +138,14 @@ func TestReconcileRejectsASourceCycle(t *testing.T) {
 func TestWaitTerminalFailureIsAnError(t *testing.T) {
 	o := object("source.toolkit.fluxcd.io/v1", "GitRepository", "apps", "src", map[string]any{}, map[string]any{
 		"lastHandledReconcileAt": "stamp", "observedGeneration": int64(1),
-		"conditions": []any{map[string]any{"type": "Ready", "status": "False"}},
+		"conditions": []any{map[string]any{"type": "Ready", "status": "False", "message": "clone failed"}},
 	})
 	c, _ := fakeClient(t, o)
 	k, _ := kindByName("GitRepository")
-	if _, err := c.waitReady(context.Background(), k, "apps", "src", "stamp"); err == nil {
-		t.Fatal("terminal failure accepted")
+	_, err := c.waitReady(context.Background(), k, "apps", "src", "stamp")
+	var op *resource.ResourceOperationError
+	if !asOperation(err, &op) || op.Message != "GitRepository apps/src did not become ready. clone failed" {
+		t.Fatalf("err=%v", err)
 	}
 }
 
@@ -188,5 +190,28 @@ func TestAWaitThatNeverEndsIsATimeout(t *testing.T) {
 	mapped := classifier{}.ClassifyError(err)
 	if !asOperation(mapped, &op) || op.Code != "TIMEOUT" {
 		t.Fatalf("err=%v mapped=%v", err, mapped)
+	}
+}
+
+func TestActionsRefuseAReplacedObject(t *testing.T) {
+	c, fake := fakeClient(t, kustomization("one", "5", "uid-new", false))
+	for _, action := range []string{actionSuspend, actionResume, actionReconcile} {
+		req := actionRequest(t, "flux::v1::Kustomization", "apps/one", action, map[string]any{})
+		req.Reference.Incarnation = new("uid-old")
+		if _, err := runInstanceAction(context.Background(), c, "Kustomization", req); resource.ErrorCode(err) != "NOT_FOUND" {
+			t.Errorf("%s: err=%v", action, err)
+		}
+	}
+	if got := patches(fake); len(got) != 0 {
+		t.Fatalf("patches=%v", got)
+	}
+}
+
+func TestReconcileWithSourceNamesAMissingSource(t *testing.T) {
+	c, _ := fakeClient(t, object("kustomize.toolkit.fluxcd.io/v1", "Kustomization", "apps", "web", map[string]any{"sourceRef": map[string]any{"kind": "GitRepository", "name": "gone"}}, nil))
+	_, err := runInstanceAction(context.Background(), c, "Kustomization", actionRequest(t, "flux::v1::Kustomization", "apps/web", actionReconcileWithSource, map[string]any{}))
+	var op *resource.ResourceOperationError
+	if !asOperation(err, &op) || op.Code != "NOT_FOUND" || op.Message != "The source GitRepository apps/gone does not exist in this cluster." {
+		t.Fatalf("err=%v", err)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -72,47 +73,61 @@ func createClient(connection sdktypes.Connection) (*fluxClient, error) {
 	return &fluxClient{dynamic: dyn, discovery: disc}, nil
 }
 
-// discover reads which Flux kinds the cluster serves, one discovery call per API group. A group that is absent is
-// not installed. A group that fails to answer leaves its kinds unread.
+// discover reads which Flux kinds the cluster serves. A group that is absent is not installed. Each kind is read at
+// the preferred version of its group, or at another one when the preferred version lacks it: older Flux releases serve
+// some kinds only at a beta version. A version that fails to answer leaves the kinds that no other one has unread.
 func (c *fluxClient) discover(ctx context.Context) error {
 	disc := discovery.ToDiscoveryInterfaceWithContext(c.discovery)
 	groups, err := disc.ServerGroupsWithContext(ctx)
 	if err != nil {
 		return fmt.Errorf("discover API groups: %w", err)
 	}
-	preferred := map[string]string{}
+	versions := map[string][]string{}
 	for _, group := range groups.Groups {
-		preferred[group.Name] = group.PreferredVersion.GroupVersion
+		found := []string{group.PreferredVersion.GroupVersion}
+		for _, version := range group.Versions {
+			if version.GroupVersion != group.PreferredVersion.GroupVersion {
+				found = append(found, version.GroupVersion)
+			}
+		}
+		versions[group.Name] = found
 	}
 	served := map[string]schema.GroupVersionResource{}
 	var unread []string
 	for _, group := range fluxGroups {
-		if err := ctx.Err(); err != nil {
-			return err
+		// missing are the kinds of the group that no version read so far has.
+		var missing []string
+		for _, k := range fluxKinds {
+			if k.Group == group {
+				missing = append(missing, k.Kind)
+			}
 		}
-		groupVersion, present := preferred[group]
-		if !present {
-			continue
-		}
-		list, err := disc.ServerResourcesForGroupVersionWithContext(ctx, groupVersion)
-		if err != nil {
-			for _, k := range fluxKinds {
-				if k.Group == group {
-					unread = append(unread, k.Kind)
+		failed := false
+		for _, groupVersion := range versions[group] {
+			if len(missing) == 0 {
+				break
+			}
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			list, err := disc.ServerResourcesForGroupVersionWithContext(ctx, groupVersion)
+			if err != nil {
+				failed = true
+				continue
+			}
+			gv, _ := schema.ParseGroupVersion(groupVersion)
+			for _, resourceInfo := range list.APIResources {
+				if !resourceInfo.Namespaced || strings.Contains(resourceInfo.Name, "/") {
+					continue
+				}
+				if at := slices.Index(missing, resourceInfo.Kind); at >= 0 {
+					served[resourceInfo.Kind] = gv.WithResource(resourceInfo.Name)
+					missing = slices.Delete(missing, at, at+1)
 				}
 			}
-			continue
 		}
-		gv, _ := schema.ParseGroupVersion(groupVersion)
-		for _, resourceInfo := range list.APIResources {
-			if !resourceInfo.Namespaced {
-				continue
-			}
-			k, ok := kindByName(resourceInfo.Kind)
-			if !ok || k.Group != group || strings.Contains(resourceInfo.Name, "/") {
-				continue
-			}
-			served[k.Kind] = gv.WithResource(resourceInfo.Name)
+		if failed {
+			unread = append(unread, missing...)
 		}
 	}
 	sort.Strings(unread)

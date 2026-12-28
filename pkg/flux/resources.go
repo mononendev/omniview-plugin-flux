@@ -75,6 +75,8 @@ type catalogState struct {
 }
 
 type catalogFacts struct {
+	// client is the client whose discovery found them.
+	client *fluxClient
 	served []kindDef
 	unread []string
 }
@@ -85,9 +87,13 @@ func (s *catalogState) set(connection string, facts catalogFacts) {
 	s.mu.Unlock()
 }
 
-func (s *catalogState) forget(connection string) {
+// forget drops what the client found. The teardown of a start that came to nothing can come after the next start of the
+// connection, whose facts stay.
+func (s *catalogState) forget(connection string, client *fluxClient) {
 	s.mu.Lock()
-	delete(s.byConnection, connection)
+	if s.byConnection[connection].client == client {
+		delete(s.byConnection, connection)
+	}
 	s.mu.Unlock()
 }
 
@@ -127,11 +133,15 @@ func newProvider(kubeconfigs func() ([]string, error)) (*provider, error) {
 				if err := client.discover(ctx); err != nil {
 					return err
 				}
-				state.set(connection.ID, catalogFacts{served: client.servedKinds(), unread: client.unreadKinds()})
+				// A start that is over records nothing: the next one may have.
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				state.set(connection.ID, catalogFacts{client: client, served: client.servedKinds(), unread: client.unreadKinds()})
 				return nil
 			},
-			OnStop: func(_ context.Context, connection types.Connection, _ *fluxClient) error {
-				state.forget(connection.ID)
+			OnStop: func(_ context.Context, connection types.Connection, client *fluxClient) error {
+				state.forget(connection.ID, client)
 				return nil
 			},
 		},
