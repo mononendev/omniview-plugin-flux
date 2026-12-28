@@ -8,7 +8,7 @@ import (
 )
 
 func main() {
-	plugin := sdk.NewPlugin(sdk.PluginOpts{ID: "flux"})
+	plugin := sdk.NewPlugin(sdk.PluginOpts{ID: "flux", Settings: flux.Settings()})
 	if err := flux.Register(plugin); err != nil {
 		log.Fatal(err)
 	}

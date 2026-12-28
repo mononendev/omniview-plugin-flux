@@ -6,9 +6,8 @@ import (
 	"unicode/utf8"
 
 	resource "github.com/omniviewdev/plugin-sdk/pkg/resource/v2"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
-
-var allKinds = []string{"Kustomization", "HelmRelease", "GitRepository", "OCIRepository", "HelmRepository", "HelmChart", "Bucket", "Alert", "Provider", "Receiver", "ImageRepository", "ImagePolicy", "ImageUpdateAutomation"}
 
 type finding struct {
 	Kind                   string `json:"kind"`
@@ -80,83 +79,83 @@ func findingFor(kind string, body map[string]any) (finding, bool) {
 	return f, f.Suspended || stalled || (f.Ready != nil && !*f.Ready) || (!static && f.Ready == nil)
 }
 
-func (a *access) status(ctx context.Context, namespace string, kinds []string) (statusResult, error) {
-	result := statusResult{Findings: []finding{}, Coverage: []kindCoverage{}, CatalogCoverage: a.catalog.Coverage, TruncatedKinds: []string{}}
+const (
+	statusPageSize    = 100
+	statusMaxPages    = 10
+	statusMaxExamined = 2000
+	statusMaxFindings = 500
+)
+
+// status lists what needs attention among the Flux objects of the cluster: suspended, stalled, failing or not yet
+// ready. By default it reads every kind the cluster serves; a kind that is not installed is not an error then, and is
+// one when it is asked for by name.
+func (c *fluxClient) status(ctx context.Context, namespace string, kinds []string) (statusResult, error) {
+	result := statusResult{Findings: []finding{}, Coverage: []kindCoverage{}, CatalogCoverage: resource.Coverage{Kind: "complete"}, TruncatedKinds: []string{}}
+	if unread := c.unreadKinds(); len(unread) > 0 {
+		result.CatalogCoverage = resource.Coverage{Kind: "partial", Reason: "The cluster did not answer for: " + strings.Join(unread, ", ") + "."}
+	}
 	defaultKinds := kinds == nil
 	if defaultKinds {
-		kinds = allKinds
+		for _, k := range c.servedKinds() {
+			kinds = append(kinds, k.Kind)
+		}
 	}
 	examined := 0
 	seenKinds := map[string]bool{}
-	for _, kind := range kinds {
-		lower := strings.ToLower(kind)
-		if _, ok := groups[lower]; !ok {
-			return result, unsupported()
+	for _, name := range kinds {
+		k, ok := kindByName(name)
+		if !ok {
+			return result, invalidInput("kinds", name+" is not a Flux kind.")
 		}
-		if seenKinds[lower] {
+		if seenKinds[k.Kind] {
 			continue
 		}
-		seenKinds[lower] = true
-		// Missing kinds in a default inventory are not installed; explicit requests fail.
-		_, _, err := a.descriptor(kind)
-		if err != nil {
-			if defaultKinds && !a.hasKind(kind) {
-				continue
-			}
-			return result, err
+		seenKinds[k.Kind] = true
+		if _, served := c.gvrOf(k.Kind); !served {
+			return result, resource.NewError("UNSUPPORTED", "The cluster does not serve "+k.Kind+".")
 		}
-		coverage := kindCoverage{Kind: kind, Pages: []resource.Coverage{}}
-		if examined >= 2000 || len(result.Findings) >= 500 {
+		coverage := kindCoverage{Kind: k.Kind, Pages: []resource.Coverage{}}
+		if examined >= statusMaxExamined || len(result.Findings) >= statusMaxFindings {
 			coverage.Stopped = "overall limit"
 			result.Truncated = true
-			result.TruncatedKinds = append(result.TruncatedKinds, kind)
+			result.TruncatedKinds = append(result.TruncatedKinds, k.Kind)
 			result.Coverage = append(result.Coverage, coverage)
 			continue
 		}
-		target, err := a.enumerationTarget(ctx, kind, namespace)
+		resourceClient, err := c.resourceFor(k.Kind, namespace)
 		if err != nil {
 			return result, err
 		}
-		var cursor *string
-		seen := map[string]bool{}
-		for page := range 10 {
-			response, err := a.client.Enumerate(ctx, owner, target.TargetID, resource.EnumerateRequest{Target: target.Target, PageSize: 100, Cursor: cursor})
+		options := metav1.ListOptions{Limit: statusPageSize}
+		for page := range statusMaxPages {
+			list, err := resourceClient.List(ctx, options)
 			if err != nil {
 				return result, err
 			}
-			coverage.Pages = append(coverage.Pages, response.Coverage)
-			for _, record := range response.Records {
-				if examined >= 2000 || len(result.Findings) >= 500 {
+			coverage.Pages = append(coverage.Pages, resource.Coverage{Kind: "complete"})
+			for i := range list.Items {
+				if examined >= statusMaxExamined || len(result.Findings) >= statusMaxFindings {
 					coverage.Stopped = "overall limit"
 					break
 				}
 				examined++
-				body, err := nativeObject(record)
-				if err != nil {
-					return result, err
-				}
-				f, include := findingFor(kind, body)
-				if include {
+				if f, include := findingFor(k.Kind, list.Items[i].Object); include {
 					result.Findings = append(result.Findings, f)
 				}
 			}
-			if coverage.Stopped != "" || response.NextCursor == nil {
+			next := list.GetContinue()
+			if coverage.Stopped != "" || next == "" {
 				break
 			}
-			next := *response.NextCursor
-			if next == "" || seen[next] {
-				return result, unsupported()
-			}
-			seen[next] = true
-			if page == 9 {
+			if page == statusMaxPages-1 {
 				coverage.Stopped = "page limit"
 				break
 			}
-			cursor = response.NextCursor
+			options.Continue = next
 		}
 		if coverage.Stopped != "" {
 			result.Truncated = true
-			result.TruncatedKinds = append(result.TruncatedKinds, kind)
+			result.TruncatedKinds = append(result.TruncatedKinds, k.Kind)
 		}
 		result.Coverage = append(result.Coverage, coverage)
 	}
